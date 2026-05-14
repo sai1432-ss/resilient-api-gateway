@@ -1,0 +1,49 @@
+openapi: 3.0.0
+info:
+  title: Resilient ML API Gateway
+  description: A microservices gateway featuring Rate Limiting, Circuit Breaking, and Event Logging.
+  version: 1.0.0
+paths:
+  /api/v1/inference:
+    post:
+      summary: Submit data for ML prediction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                data:
+                  type: array
+                  items:
+                    type: number
+                  example: [1.2, 3.4, 0.5, 2.1]
+      responses:
+        '200':
+          description: Successful prediction
+          content:
+            application/json:
+              example:
+                prediction: [0.85, 0.15]
+                status: "success"
+        '429':
+          description: Rate limit exceeded ( > 5 req / 10s)
+          content:
+            application/json:
+              example:
+                error: "Too Many Requests"
+                message: "Rate limit exceeded. Try again later."
+        '500':
+          description: Downstream failure (ML Service 20% flaky error)
+          content:
+            application/json:
+              example:
+                error: "Downstream failure"
+        '503':
+          description: Circuit Breaker is OPEN
+          content:
+            application/json:
+              example:
+                error: "Service Temporarily Unavailable"
+                message: "Circuit breaker is open due to downstream failures."

@@ -1,0 +1,45 @@
+version: '3.8'
+services:
+  # Redis Instance: Central state for rate limiting and event streams
+  redis:
+    image: redis:alpine
+    container_name: redis_broker
+    ports:
+      - "6379:6379"
+    # Health check to ensure Redis is ready before other services connect
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+  # API Gateway: Primary entry point with Circuit Breaker and Rate Limiting
+  api-gateway:
+    build: ./api-gateway
+    container_name: api_gateway
+    ports:
+      - "5000:5000"
+    depends_on:
+      redis:
+        condition: service_healthy # Wait for Redis to pass health check
+    environment:
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - ML_SERVICE_URL=http://ml-service:5001/predict
+    restart: always
+  # ML Service: Downstream service with simulated flakiness
+  ml-service:
+    build: ./ml-service
+    container_name: ml_service
+    ports:
+      - "5001:5001"
+    restart: always
+  # Event Consumer: Asynchronous observability service
+  event-consumer:
+    build: ./event-consumer
+    container_name: event_consumer
+    depends_on:
+      redis:
+        condition: service_healthy # Ensure stream source is ready
+    environment:
+      - REDIS_HOST=redis
+    restart: always
